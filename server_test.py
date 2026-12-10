@@ -1,5 +1,5 @@
 import socket
-from crc_input import calcrc, verify_packet
+from crc_input import append_crc, verify_packet
 
 # ── Response payload (without CRC — server will append it) ──────────────────
 # a1 03 1e 00 00 00 00 00 00 00 00 00 00 00 36 00 00 02 10 00 02 ff ff 00 00 00 00 f0 01 03 c5 00 00 54 69
@@ -81,15 +81,11 @@ try:
 
         # ── Send response ─────────────────────────────────────────────────────
         # Append fresh CRC to the response data before sending
-        data_only   = RESPONSE_DATA        # 34 bytes (no CRC yet)
-        data_list   = list(data_only)
-        ldata       = len(data_list) - 1
-        resp_crch, resp_crcl = calcrc(data_list, ldata)
-        response_packet = data_only + bytes([resp_crch, resp_crcl])
+        response_packet = append_crc(RESPONSE_DATA)
 
         print(f"\nSending response ({len(response_packet)} bytes): "
               f"{response_packet.hex(' ').upper()}")
-        print(f"  → Appended CRC: CRCH={resp_crch:02X}  CRCL={resp_crcl:02X}")
+        print(f"  → Appended CRC: CRCL={response_packet[-2]:02X}  CRCH={response_packet[-1]:02X}")
 
         client_socket.send(response_packet)
 
