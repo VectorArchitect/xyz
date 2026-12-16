@@ -19,28 +19,36 @@ def calcrc(data, ldata):
 
 def verify_packet(packet_bytes):
     """
-    Given a full packet (data + 2 CRC bytes at end),
-    verifies CRC and returns (crch, crcl, is_valid).
+    Verify a packet containing data followed by Modbus CRC bytes.
+
+    Modbus transmits the low CRC byte first, followed by the high byte.
+    Returns (crch, crcl, is_valid).
     """
+    if len(packet_bytes) < 3:
+        raise ValueError(
+            "A CRC packet must contain at least one data byte and two CRC bytes."
+        )
+
     data = list(packet_bytes[:-2])
-    received_crch = packet_bytes[-2]
-    received_crcl = packet_bytes[-1]
+    received_crcl, received_crch = packet_bytes[-2:]
     ldata = len(data) - 1
 
     crch, crcl = calcrc(data, ldata)
-    is_valid = (crch == received_crch) and (crcl == received_crcl)
+    is_valid = (crcl == received_crcl) and (crch == received_crch)
     return crch, crcl, is_valid
 
 
 def append_crc(data_bytes):
     """
-    Given raw data bytes, computes and appends CRC bytes.
-    Returns full packet bytes.
+    Compute and append Modbus CRC bytes in wire order (low byte, high byte).
     """
+    if not data_bytes:
+        raise ValueError("CRC input must contain at least one data byte.")
+
     data = list(data_bytes)
     ldata = len(data) - 1
     crch, crcl = calcrc(data, ldata)
-    return data_bytes + bytes([crch, crcl])
+    return data_bytes + bytes([crcl, crch])
 
 
 if __name__ == "__main__":
@@ -48,15 +56,18 @@ if __name__ == "__main__":
     packet_int = [int(x, 16) for x in packet]
 
     if len(packet_int) > 6:
-        data = packet_int[:6]
-        crc = packet_int[6:8]
-        ldata = len(data) - 1
-        crch, crcl = calcrc(data, ldata)
-        print(f"Calculated → CRCH: {crch:02X}  CRCL: {crcl:02X}")
-        if crc[0] == crch and crc[1] == crcl:
-            print("✅ Data is Intact")
+        if len(packet_int) != 8:
+            print("Expected exactly 8 bytes: 6 data bytes followed by 2 CRC bytes.")
         else:
-            print("❌ Data is Varied!")
+            data = packet_int[:6]
+            received_crcl, received_crch = packet_int[6:8]
+            ldata = len(data) - 1
+            crch, crcl = calcrc(data, ldata)
+            print(f"Calculated → CRCH: {crch:02X}  CRCL: {crcl:02X}")
+            if received_crcl == crcl and received_crch == crch:
+                print("✅ Data is Intact")
+            else:
+                print("❌ Data is Varied!")
     else:
         ldata = len(packet_int) - 1
         crch, crcl = calcrc(packet_int, ldata)
